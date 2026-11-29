@@ -8,6 +8,8 @@ module TokenModel where
 
 import Data.Text 
 import Data.Aeson
+import Data.OpenApi (ToSchema(..))
+import SchemaHelpers (objectSchema, textProp, int64Prop)
 import GHC.Int
 
 -- Token Response
@@ -59,4 +61,8 @@ instance FromJSON Payload where
     parseJSON (Object v) = Payload <$>
         v .: "aud" <*>
         v .: "sub" <*>
-        v .: "exp"                 
+        v .: "exp"
+
+instance ToSchema TokenResponse where
+    declareNamedSchema _ = pure $ objectSchema "TokenResponse"
+        [ textProp "accesstoken", textProp "tokentype", textProp "refreshtoken" ]

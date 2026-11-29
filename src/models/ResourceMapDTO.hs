@@ -8,6 +8,8 @@ module ResourceMapDTO where
 
 import Data.Text
 import Data.Aeson
+import Data.OpenApi (ToSchema(..))
+import SchemaHelpers (objectSchema, textProp, int64Prop)
 
 -- Tenant
 data ResourceMapDTO = ResourceMapDTO
@@ -28,3 +30,7 @@ instance ToJSON ResourceMapDTO where
             "groupid" .= resMapGroupId,
             "resource" .= resMapResource
         ]
+
+instance ToSchema ResourceMapDTO where
+    declareNamedSchema _ = pure $ objectSchema "ResourceMapDTO"
+        [ textProp "userid", textProp "groupid", textProp "resource" ]

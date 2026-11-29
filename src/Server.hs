@@ -38,59 +38,22 @@ import PermissionHandlers (createPermissionHandler, getPermissionHandler, delete
 import MapHandlers (createMapHandler, getMapHandler, deleteMapHandler)
 import AuthorizeHandlers (loginHandler, authorizeHandler)
 
--- API definition
-type API =
-        "api" :> "wanaka" :> "accounts" :> "login" 
-            :> Header "Authorization" Text 
-            :> Get '[JSON] TokenResponse
-    :<|> "api" :> "wanaka" :> "token" 
-            :> Header "x-client-id" Text 
-            :> Header "x-client-secret" Text 
-            :> Header "x-grant-type" Text 
-            :> Get '[JSON] TokenResponse
-    :<|> "api" :> "wanaka" :> "token" :> "validate" 
-            :> Header "Authorization" Text 
-            :> Header "x-client-id" Text 
-            :> Get '[JSON] TokenResponse
-    :<|> "api" :> "wanaka" :> "group" 
-            :> ReqBody '[JSON] GroupsDTO 
-            :> Post '[JSON] NoContent
-    :<|> "api" :> "wanaka" :> "group" 
-            :> Capture "id" Text 
-            :> Get '[JSON] [GroupsDTO]
-    :<|> "api" :> "wanaka" :> "group" 
-            :> Capture "id" Text 
-            :> Delete '[JSON] NoContent
-    :<|> "api" :> "wanaka" :> "permission" 
-            :> ReqBody '[JSON] UserPermissionsDTO 
-            :> Post '[JSON] NoContent
-    :<|> "api" :> "wanaka" :> "permission" 
-            :> Capture "resource" Text 
-            :> Get '[JSON] [UserPermissionsDTO]
-    :<|> "api" :> "wanaka" :> "permission" 
-            :> Capture "resource" Text 
-            :> Delete '[JSON] NoContent
-    :<|> "api" :> "wanaka" :> "authorize"
-            :> ReqBody '[JSON] UserAuthorizationRequestDTO
-            :> Post '[JSON] UserAuthorizationDTO  
-    :<|> "api" :> "wanaka" :> "map" 
-            :> ReqBody '[JSON] ResourceMapDTO 
-            :> Post '[JSON] NoContent
-    :<|> "api" :> "wanaka" :> "map"
-            :> Capture "resource" Text
-            :> Get '[JSON] ResourceMapDTO
-    :<|> "api" :> "wanaka" :> "map"
-            :> Capture "resource" Text
-            :> Delete '[JSON] NoContent 
+import Api (API, api)
+import ApiDocs (DocsAPI, apiSpec)
+import ApiError (errorFormatters, jsonErrorMiddleware, jsonErrorResponse)
 
+-- API definition lives in Api; OpenAPI spec in ApiDocs
+type FullAPI = DocsAPI :<|> API
 
-
-api :: Proxy API
-api = Proxy
+fullApi :: Proxy FullAPI
+fullApi = Proxy
 
 -- Application entrypoint
 app :: Pool -> Application
-app pool = loggingMiddleware $ tokenMiddleware pool $ serve api (server pool)
+app pool = loggingMiddleware
+         $ jsonErrorMiddleware
+         $ tokenMiddleware pool
+         $ serveWithContext fullApi (errorFormatters :. EmptyContext) (pure apiSpec :<|> server pool)
 
 -- Server implementation
 server :: Pool -> Server API
@@ -129,6 +92,7 @@ checkToken pool t = case decodeToken t of
 skipAuth :: [Text] -> Bool
 skipAuth path = path == ["api","wanaka","accounts","login"]
                || path == ["api","wanaka","token","validate"]
+               || path == ["api","wanaka","openapi.json"]
 
 -- | Middleware that validates bearer token on all endpoints except login/validate
 loggingMiddleware :: Middleware
@@ -172,14 +136,13 @@ tokenMiddleware pool app req respond =
     if skipAuth (pathInfo req) then
         app req respond
     else case lookup "authorization" (requestHeaders req) of
-        Nothing -> respond $ responseLBS status401 [("Content-Type","text/plain")] "Unauthorized"
+        Nothing -> respond unauthorized
         Just auth -> case extractBearerAuth auth of
-            Nothing -> respond $ responseLBS status401 [("Content-Type","text/plain")] "Unauthorized"
+            Nothing -> respond unauthorized
             Just tok -> do
                 let tokText = TE.decodeUtf8 tok
                 valid <- checkToken pool tokText
                 if valid then app req respond
-                         else respond $ responseLBS status401 [("Content-Type","text/plain")] "Unauthorized"
-
-
-
+                         else respond unauthorized
+  where
+    unauthorized = jsonErrorResponse status401 "UNAUTHORIZED" "A valid Bearer token is required."

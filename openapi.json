@@ -1,0 +1,761 @@
+{
+    "components": {
+        "schemas": {
+            "ApiError": {
+                "properties": {
+                    "errorCode": {
+                        "type": "string"
+                    },
+                    "errorDetails": {
+                        "additionalProperties": true,
+                        "nullable": true,
+                        "type": "object"
+                    },
+                    "errorMessage": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "errorCode",
+                    "errorMessage",
+                    "errorDetails"
+                ],
+                "type": "object"
+            },
+            "GroupsDTO": {
+                "properties": {
+                    "groupid": {
+                        "type": "string"
+                    },
+                    "userid": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "userid",
+                    "groupid"
+                ],
+                "type": "object"
+            },
+            "ResourceMapDTO": {
+                "properties": {
+                    "groupid": {
+                        "type": "string"
+                    },
+                    "resource": {
+                        "type": "string"
+                    },
+                    "userid": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "userid",
+                    "groupid",
+                    "resource"
+                ],
+                "type": "object"
+            },
+            "TokenResponse": {
+                "properties": {
+                    "accesstoken": {
+                        "type": "string"
+                    },
+                    "refreshtoken": {
+                        "type": "string"
+                    },
+                    "tokentype": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "accesstoken",
+                    "tokentype",
+                    "refreshtoken"
+                ],
+                "type": "object"
+            },
+            "UserAuthorizationDTO": {
+                "properties": {
+                    "userexec": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "userread": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "userwrite": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "userexec",
+                    "userread",
+                    "userwrite"
+                ],
+                "type": "object"
+            },
+            "UserAuthorizationRequestDTO": {
+                "properties": {
+                    "resource": {
+                        "type": "string"
+                    },
+                    "userid": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "userid",
+                    "resource"
+                ],
+                "type": "object"
+            },
+            "UserPermissionsDTO": {
+                "properties": {
+                    "groupexec": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "groupread": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "groupwrite": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "otherexec": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "otherread": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "otherwrite": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "resource": {
+                        "type": "string"
+                    },
+                    "userexec": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "userread": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    },
+                    "userwrite": {
+                        "format": "int64",
+                        "maximum": 9223372036854775807,
+                        "minimum": -9223372036854775808,
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "groupexec",
+                    "groupread",
+                    "groupwrite",
+                    "otherexec",
+                    "otherread",
+                    "otherwrite",
+                    "resource",
+                    "userexec",
+                    "userread",
+                    "userwrite"
+                ],
+                "type": "object"
+            }
+        },
+        "securitySchemes": {
+            "basicAuth": {
+                "description": "Tenant username/password",
+                "scheme": "basic",
+                "type": "http"
+            },
+            "bearerAuth": {
+                "bearerFormat": "JWT",
+                "scheme": "bearer",
+                "type": "http"
+            }
+        }
+    },
+    "info": {
+        "description": "Authentication and authorization service for Wanaka.",
+        "title": "Wanaka Authentication API",
+        "version": "0.1.0.0"
+    },
+    "openapi": "3.0.0",
+    "paths": {
+        "/api/wanaka/accounts/login": {
+            "get": {
+                "operationId": "login",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Authorization",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Invalid `Authorization`"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "security": [
+                    {
+                        "basicAuth": []
+                    }
+                ],
+                "summary": "Log in with Basic auth and obtain a JWT"
+            }
+        },
+        "/api/wanaka/authorize": {
+            "post": {
+                "operationId": "authorize",
+                "requestBody": {
+                    "content": {
+                        "application/json;charset=utf-8": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserAuthorizationRequestDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/UserAuthorizationDTO"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Invalid `body`"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Resolve a user's effective permissions on a resource"
+            }
+        },
+        "/api/wanaka/group": {
+            "post": {
+                "operationId": "createGroup",
+                "requestBody": {
+                    "content": {
+                        "application/json;charset=utf-8": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GroupsDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {}
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Invalid `body`"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Add a user to a group"
+            }
+        },
+        "/api/wanaka/group/{id}": {
+            "delete": {
+                "operationId": "deleteGroup",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {}
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "`id` not found"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Delete a group membership"
+            },
+            "get": {
+                "operationId": "getGroups",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/GroupsDTO"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "`id` not found"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "List group memberships"
+            }
+        },
+        "/api/wanaka/map": {
+            "post": {
+                "operationId": "createMap",
+                "requestBody": {
+                    "content": {
+                        "application/json;charset=utf-8": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResourceMapDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {}
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Invalid `body`"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Map a user/group to a resource"
+            }
+        },
+        "/api/wanaka/map/{resource}": {
+            "delete": {
+                "operationId": "deleteMap",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "resource",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {}
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "`resource` not found"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Delete the mapping for a resource"
+            },
+            "get": {
+                "operationId": "getMap",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "resource",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ResourceMapDTO"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "`resource` not found"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Get the mapping for a resource"
+            }
+        },
+        "/api/wanaka/permission": {
+            "post": {
+                "operationId": "createPermission",
+                "requestBody": {
+                    "content": {
+                        "application/json;charset=utf-8": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserPermissionsDTO"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {}
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Invalid `body`"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Create permissions for a resource"
+            }
+        },
+        "/api/wanaka/permission/{resource}": {
+            "delete": {
+                "operationId": "deletePermission",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "resource",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {}
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "`resource` not found"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Delete permissions for a resource"
+            },
+            "get": {
+                "operationId": "getPermissions",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "resource",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {
+                                "schema": {
+                                    "items": {
+                                        "$ref": "#/components/schemas/UserPermissionsDTO"
+                                    },
+                                    "type": "array"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "404": {
+                        "description": "`resource` not found"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Get permissions for a resource"
+            }
+        },
+        "/api/wanaka/token": {
+            "get": {
+                "operationId": "createToken",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "x-client-id",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "x-client-secret",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "x-grant-type",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Invalid `x-grant-type` or `x-client-secret` or `x-client-id`"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Issue a token using client credentials"
+            }
+        },
+        "/api/wanaka/token/validate": {
+            "get": {
+                "operationId": "validateToken",
+                "parameters": [
+                    {
+                        "in": "header",
+                        "name": "Authorization",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "in": "header",
+                        "name": "x-client-id",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json;charset=utf-8": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TokenResponse"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "description": "Invalid `x-client-id` or `Authorization`"
+                    },
+                    "default": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApiError"
+                                }
+                            }
+                        },
+                        "description": "Error response (any 4xx/5xx status)"
+                    }
+                },
+                "summary": "Validate a bearer token for a client"
+            }
+        }
+    },
+    "security": [
+        {
+            "bearerAuth": []
+        }
+    ],
+    "servers": [
+        {
+            "url": "http://localhost:3001"
+        }
+    ]
+}

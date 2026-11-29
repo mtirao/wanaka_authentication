@@ -8,6 +8,8 @@ module UserPermissionsDTO where
 
 import Data.Text
 import Data.Aeson
+import Data.OpenApi (ToSchema(..))
+import SchemaHelpers (objectSchema, textProp, int64Prop)
 import Control.Lens.Internal.CTypes (Int64)
 
 -- User Permissions DTO
@@ -73,4 +75,20 @@ instance ToJSON UserPermissionsDTO where
             "userexec" .= permUserExec,
             "userread" .= permUserRead,
             "userwrite" .= permUserWrite
+        ]
+
+instance ToSchema UserAuthorizationDTO where
+    declareNamedSchema _ = pure $ objectSchema "UserAuthorizationDTO"
+        [ int64Prop "userexec", int64Prop "userread", int64Prop "userwrite" ]
+
+instance ToSchema UserAuthorizationRequestDTO where
+    declareNamedSchema _ = pure $ objectSchema "UserAuthorizationRequestDTO"
+        [ textProp "userid", textProp "resource" ]
+
+instance ToSchema UserPermissionsDTO where
+    declareNamedSchema _ = pure $ objectSchema "UserPermissionsDTO"
+        [ int64Prop "groupexec", int64Prop "groupread", int64Prop "groupwrite"
+        , int64Prop "otherexec", int64Prop "otherread", int64Prop "otherwrite"
+        , textProp "resource"
+        , int64Prop "userexec", int64Prop "userread", int64Prop "userwrite"
         ]

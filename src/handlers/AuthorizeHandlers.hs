@@ -5,6 +5,8 @@
 module AuthorizeHandlers(loginHandler, authorizeHandler) where
 
 import Servant
+import ApiError (throwApiError, internalError)
+import DbError (dbFailure)
 import Data.Text (Text)
 import qualified Data.Text.Encoding as TE
 import Control.Monad.IO.Class (liftIO)
@@ -22,17 +24,17 @@ import Network.Wai.Middleware.HttpAuth (extractBasicAuth, extractBearerAuth)
 
 loginHandler :: Pool -> Maybe Text -> Handler TokenResponse
 loginHandler pool mAuth = case mAuth of
-    Nothing -> throwError err401
+    Nothing -> throwApiError err401 "MISSING_CREDENTIALS" "The Authorization header is required."
     Just auth -> case extractBasicAuth (TE.encodeUtf8 auth) of
-        Nothing -> throwError err401
+        Nothing -> throwApiError err401 "INVALID_AUTHORIZATION_HEADER" "The Authorization header must use Basic auth."
         Just (u, p) -> do
             let userText = TE.decodeUtf8 u
             let passText = TE.decodeUtf8 p
             res <- liftIO $ Tenant.findTenant userText passText pool
             case res of
-                Left _ -> throwError err403
-                Right [] -> throwError err403
-                Right [t] -> do
+                Left e -> dbFailure "TENANT" e
+                Right [] -> throwApiError err401 "INVALID_CREDENTIALS" "Username or password is incorrect."
+                Right (t:_) -> do
                     cur <- liftIO getPOSIXTime
                     let expTime = toInt64 cur + 864000
                     let token = buildToken "client_credentials" (Tenant.getUserId t) expTime
@@ -44,15 +46,16 @@ authorizeHandler :: Pool -> UserAuthorizationRequestDTO -> Handler UserAuthoriza
 authorizeHandler pool body = do
     res <- liftIO $ validateAuthorization body pool
     case res of
-        Left _ -> throwError err500
-        Right authRes -> return authRes  
+        Left e -> dbFailure "AUTHORIZATION" e
+        Right Nothing -> throwApiError err404 "AUTHORIZATION_NOT_FOUND" "No permissions are defined for this user on this resource."
+        Right (Just authRes) -> return authRes  
 
 
 -- Helper functions
-validateAuthorization :: UserAuthorizationRequestDTO -> Pool -> IO (Either P.UsageError UserAuthorizationDTO)
+validateAuthorization :: UserAuthorizationRequestDTO -> Pool -> IO (Either P.UsageError (Maybe UserAuthorizationDTO))
 validateAuthorization body pool = do
     res <- UserPermissions.findUserAuthorization (authResource body) (authUserId body) pool
-    case res of
-        Left err -> return $ Left err
-        Right [] -> return $ Left (error "No authorization found")
-        Right (auth:_) -> return $ Right $ UserPermissions.toUserAuthorizationDTO auth
+    pure $ case res of
+        Left err       -> Left err
+        Right []       -> Right Nothing
+        Right (auth:_) -> Right (Just (UserPermissions.toUserAuthorizationDTO auth))

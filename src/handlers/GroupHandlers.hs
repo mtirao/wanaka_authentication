@@ -6,6 +6,8 @@ module GroupHandlers(createGroupHandler, getGroupHandler, deleteGroupHandler) wh
 
 
 import Servant
+import ApiError (throwApiError, internalError)
+import DbError (dbFailure)
 import Data.Text (Text)
 import Control.Monad.IO.Class (liftIO)
 import Hasql.Connection (Connection)
@@ -18,22 +20,22 @@ createGroupHandler :: Pool -> GroupsDTO -> Handler NoContent
 createGroupHandler pool body = do
     res <- liftIO $ Group.insertGroup body pool
     case res of
-        Left _ -> throwError err500
-        Right [] -> throwError err403
+        Left e -> dbFailure "GROUP" e
+        Right [] -> internalError  -- INSERT ... RETURNING yields one row; empty is unexpected
         Right _ -> return NoContent
 
 getGroupHandler :: Pool -> Text -> Handler [GroupsDTO]
 getGroupHandler pool gid = do
     res <- liftIO $ Group.findGroup gid pool
     case res of
-        Left _ -> throwError err500
-        Right [] -> throwError err404
+        Left e -> dbFailure "GROUP" e
+        Right [] -> throwApiError err404 "GROUP_NOT_FOUND" "No group exists with this id."
         Right as -> return $ map Group.toGroupDTO as
 
 deleteGroupHandler :: Pool -> Text -> Handler NoContent
 deleteGroupHandler pool gid = do
     res <- liftIO $ Group.deleteGroup gid pool
     case res of
-        Left _ -> throwError err500
-        Right [] -> throwError err404
+        Left e -> dbFailure "GROUP" e
+        Right [] -> throwApiError err404 "GROUP_NOT_FOUND" "No group exists with this id."
         Right _ -> return NoContent

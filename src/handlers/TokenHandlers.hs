@@ -5,6 +5,8 @@
 module TokenHandlers(tokenCreateHandler, tokenValidateHandler) where
 
 import Servant
+import ApiError (throwApiError, internalError)
+import DbError (dbFailure)
 import Data.Text (Text)
 import Control.Monad.IO.Class (liftIO)
 import qualified Data.Text.Encoding as TE
@@ -25,9 +27,9 @@ tokenCreateHandler pool mClientId mClientSecret mGrant = case (mClientId, mClien
     (Just cid, Just csecret, Just _gtype) -> do
         res <- liftIO $ Realm.findRealm csecret pool
         case res of
-            Left _ -> throwError err500
-            Right [] -> throwError err401
-            Right [r] -> do
+            Left e -> dbFailure "REALM" e
+            Right [] -> throwApiError err401 "INVALID_CLIENT_CREDENTIALS" "Client id or secret is invalid."
+            Right (r:_) -> do
                 let grantType = Realm.getGrantType r
                 let clientid = Realm.getClientId r
                 if cid == clientid then do
@@ -36,24 +38,24 @@ tokenCreateHandler pool mClientId mClientSecret mGrant = case (mClientId, mClien
                     let token = buildToken grantType clientid expTime
                     _ <- liftIO $ Tkn.insertToken token grantType pool
                     return $ TokenResponse token "JWT" ""
-                else throwError err401
-    _ -> throwError err400
+                else throwApiError err401 "INVALID_CLIENT_CREDENTIALS" "Client id or secret is invalid."
+    _ -> throwApiError err400 "MISSING_HEADERS" "x-client-id, x-client-secret and x-grant-type headers are required."
 
 tokenValidateHandler :: Pool -> Maybe Text -> Maybe Text -> Handler TokenResponse
 tokenValidateHandler pool mAuth mClientId = case (mAuth, mClientId) of
     (Just auth, Just clientId) -> case extractBearerAuth (TE.encodeUtf8 auth) of
-        Nothing -> throwError err401
+        Nothing -> throwApiError err401 "INVALID_AUTHORIZATION_HEADER" "The Authorization header must use Bearer auth."
         Just tok -> case decodeToken (TE.decodeUtf8 tok) of
-            Nothing -> throwError err401
+            Nothing -> throwApiError err401 "INVALID_TOKEN" "The token could not be decoded."
             Just payload -> do
                 cur <- liftIO getPOSIXTime
                 if tokenExperitionTime payload >= toInt64 cur then do
                     res <- liftIO $ Tkn.findToken (TE.decodeUtf8 tok) pool
                     case res of
-                        Left _ -> throwError err500
-                        Right [] -> throwError err401
-                        Right [t] -> if Tkn.getClientId t == clientId then
+                        Left e -> dbFailure "TOKEN" e
+                        Right [] -> throwApiError err401 "INVALID_TOKEN" "The token is not recognised."
+                        Right (t:_) -> if Tkn.getClientId t == clientId then
                                         return $ TokenResponse (TE.decodeUtf8 tok) "JWT" ""
-                                     else throwError err401
-                else throwError err401
-    _ -> throwError err400
+                                     else throwApiError err401 "TOKEN_CLIENT_MISMATCH" "The token was not issued to this client."
+                else throwApiError err401 "TOKEN_EXPIRED" "The token has expired."
+    _ -> throwApiError err400 "MISSING_HEADERS" "Authorization and x-client-id headers are required."

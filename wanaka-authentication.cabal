@@ -1,6 +1,6 @@
 cabal-version: 1.12
 
--- This file has been generated from package.yaml by hpack version 0.38.1.
+-- This file has been generated from package.yaml by hpack version 0.39.6.
 --
 -- see: https://github.com/sol/hpack
 
@@ -23,11 +23,14 @@ executable wanaka-authentication
       MapHandlers
       PermissionHandlers
       TokenHandlers
+      ApiError
       ErrorMessage
       GroupsDTO
       ResourceMapDTO
+      SchemaHelpers
       TokenModel
       UserPermissionsDTO
+      DbError
       Group
       Realm
       ResourceMap
@@ -35,6 +38,8 @@ executable wanaka-authentication
       Token
       UserPermissions
       TokenService
+      Api
+      ApiDocs
       Paths_wanaka_authentication
   hs-source-dirs:
       ./
@@ -43,6 +48,7 @@ executable wanaka-authentication
       src/models
       src/repositories
       src/services
+      src/api
   default-extensions:
       DuplicateRecordFields
       DeriveAnyClass
@@ -55,20 +61,25 @@ executable wanaka-authentication
   build-depends:
       MissingH
     , aeson
+    , aeson-pretty
     , base >=4.14.3.0
     , bytestring
     , bytestring-conversion
     , configurator
     , hasql
     , hasql-pool
+    , http-media
     , http-types
+    , insert-ordered-containers
     , jose-jwt
     , lens
     , lens-aeson
+    , openapi3
     , postgresql-simple
     , rel8
     , resource-pool
     , servant
+    , servant-openapi3
     , servant-server
     , text
     , time

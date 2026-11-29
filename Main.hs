@@ -8,6 +8,9 @@ import qualified Data.Configurator.Types as CT
 import qualified Hasql.Connection.Setting as Setting
 import qualified Hasql.Connection.Setting.Connection as ConnSetting
 import Hasql.Pool as P
+import System.Environment (getArgs)
+import qualified Data.ByteString.Lazy.Char8 as BL
+import ApiDocs (apiSpecJson)
 import qualified Hasql.Pool.Config as PoolConfig
 
 data DbConfig = DbConfig
@@ -33,6 +36,13 @@ makeDbConfig conf = do
 
 main :: IO ()
 main = do
+    args <- getArgs
+    if "--openapi" `elem` args
+        then BL.putStrLn apiSpecJson
+        else runServer
+
+runServer :: IO ()
+runServer = do
     loadedConf <- C.load [C.Required "application.conf"]
     dbConf <- makeDbConfig loadedConf
     case dbConf of
@@ -41,6 +51,7 @@ main = do
             let connString = pack $ "host=" ++ dbHost conf ++ " port=" ++ show (dbPort conf)
                                 ++ " user=" ++ dbUser conf ++ " password=" ++ dbPassword conf
                                 ++ " dbname=" ++ dbName conf
+                
                 connSettings = Setting.connection (ConnSetting.string connString)
             pool <- P.acquire $ PoolConfig.settings
                 [ PoolConfig.size 10

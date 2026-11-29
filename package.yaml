@@ -13,6 +13,7 @@ source-dirs:
 - src/models
 - src/repositories
 - src/services
+- src/api
 default-extensions:
 - DuplicateRecordFields
 - DeriveAnyClass
@@ -56,6 +57,11 @@ dependencies:
 - hasql
 - hasql-pool
 - rel8
+- openapi3
+- servant-openapi3
+- insert-ordered-containers
+- aeson-pretty
+- http-media
 executables:
   wanaka-authentication:
     main: Main.hs
