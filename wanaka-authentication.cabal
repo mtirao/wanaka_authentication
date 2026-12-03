@@ -18,6 +18,7 @@ executable wanaka-authentication
   main-is: Main.hs
   other-modules:
       Server
+      AdminGuard
       AuthorizeHandlers
       GroupHandlers
       MapHandlers

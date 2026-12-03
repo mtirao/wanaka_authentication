@@ -16,14 +16,15 @@ import Hasql.Pool (Pool)
 import UserPermissionsDTO (UserPermissionsDTO(..), UserAuthorizationRequestDTO(..), UserAuthorizationDTO(..)    )
 import qualified UserPermissions
 import qualified Tenant
-import TokenModel (TokenResponse(..))
+import TokenModel (TokenResponse(..), userTokenUse, adminRole)
+import qualified Group
 import qualified Token as Tkn
 import Data.Time.Clock.POSIX (getPOSIXTime)
-import TokenService (buildToken, toInt64, tokenExperitionTime, decodeToken)
+import TokenService (JwtSecret, buildToken, toInt64, tokenExperitionTime, decodeToken)
 import Network.Wai.Middleware.HttpAuth (extractBasicAuth, extractBearerAuth)
 
-loginHandler :: Pool -> Maybe Text -> Handler TokenResponse
-loginHandler pool mAuth = case mAuth of
+loginHandler :: JwtSecret -> Pool -> Maybe Text -> Handler TokenResponse
+loginHandler secret pool mAuth = case mAuth of
     Nothing -> throwApiError err401 "MISSING_CREDENTIALS" "The Authorization header is required."
     Just auth -> case extractBasicAuth (TE.encodeUtf8 auth) of
         Nothing -> throwApiError err401 "INVALID_AUTHORIZATION_HEADER" "The Authorization header must use Basic auth."
@@ -35,9 +36,14 @@ loginHandler pool mAuth = case mAuth of
                 Left e -> dbFailure "TENANT" e
                 Right [] -> throwApiError err401 "INVALID_CREDENTIALS" "Username or password is incorrect."
                 Right (t:_) -> do
+                    -- roles are read at login; a group change applies from the next login
+                    groups <- liftIO $ Group.findGroup (Tenant.getUserId t) pool
+                    roles <- case groups of
+                        Left e -> dbFailure "GROUP" e
+                        Right gs -> pure [adminRole | any ((== adminRole) . Group.getGroupId) gs]
                     cur <- liftIO getPOSIXTime
                     let expTime = toInt64 cur + 864000
-                    let token = buildToken "client_credentials" (Tenant.getUserId t) expTime
+                    let token = buildToken secret userTokenUse roles "client_credentials" (Tenant.getUserId t) expTime
                     _ <- liftIO $ Tkn.insertToken token "client_credentials" pool
                     return $ TokenResponse token "JWT" ""
     

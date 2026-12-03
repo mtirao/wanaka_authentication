@@ -27,6 +27,7 @@ type API =
             :> Header "x-client-id" Text
             :> Get '[JSON] TokenResponse
     :<|> "api" :> "wanaka" :> "group"
+            :> Header "Authorization" Text   -- admin only (AdminGuard)
             :> ReqBody '[JSON] GroupsDTO
             :> Post '[JSON] NoContent
     :<|> "api" :> "wanaka" :> "group"
@@ -34,6 +35,7 @@ type API =
             :> Get '[JSON] [GroupsDTO]
     :<|> "api" :> "wanaka" :> "group"
             :> Capture "id" Text
+            :> Header "Authorization" Text   -- admin only (AdminGuard)
             :> Delete '[JSON] NoContent
     :<|> "api" :> "wanaka" :> "permission"
             :> ReqBody '[JSON] UserPermissionsDTO

@@ -25,7 +25,7 @@ import Hasql.Pool (Pool)
 import qualified Token as Tkn
 import qualified Tenant
 import qualified UserPermissions
-import TokenService (buildToken, toInt64, tokenExperitionTime, decodeToken)
+import TokenService (JwtSecret, buildToken, toInt64, tokenExperitionTime, decodeToken)
 import TokenModel (TokenResponse(..))
 import GroupsDTO (GroupsDTO(..))
 import UserPermissionsDTO (UserPermissionsDTO(..), UserAuthorizationRequestDTO(..), UserAuthorizationDTO(..)    )
@@ -49,20 +49,20 @@ fullApi :: Proxy FullAPI
 fullApi = Proxy
 
 -- Application entrypoint
-app :: Pool -> Application
-app pool = loggingMiddleware
+app :: JwtSecret -> Pool -> Application
+app secret pool = loggingMiddleware
          $ jsonErrorMiddleware
-         $ tokenMiddleware pool
-         $ serveWithContext fullApi (errorFormatters :. EmptyContext) (pure apiSpec :<|> server pool)
+         $ tokenMiddleware secret pool
+         $ serveWithContext fullApi (errorFormatters :. EmptyContext) (pure apiSpec :<|> server secret pool)
 
 -- Server implementation
-server :: Pool -> Server API
-server pool = loginHandler pool
-         :<|> tokenCreateHandler pool
-         :<|> tokenValidateHandler pool
-         :<|> createGroupHandler pool
+server :: JwtSecret -> Pool -> Server API
+server secret pool = loginHandler secret pool
+         :<|> tokenCreateHandler secret pool
+         :<|> tokenValidateHandler secret pool
+         :<|> createGroupHandler secret pool
          :<|> getGroupHandler pool
-         :<|> deleteGroupHandler pool
+         :<|> deleteGroupHandler secret pool
          :<|> createPermissionHandler pool
          :<|> getPermissionHandler pool
          :<|> deletePermissionHandler pool
@@ -75,8 +75,8 @@ server pool = loginHandler pool
 -- Middleware and helpers
 
 -- | Simple token check using same logic as tokenValidateHandler (minus clientId)
-checkToken :: Pool -> Text -> IO Bool
-checkToken pool t = case decodeToken t of
+checkToken :: JwtSecret -> Pool -> Text -> IO Bool
+checkToken secret pool t = case decodeToken secret t of
     Nothing -> return False
     Just payload -> do
         cur <- liftIO getPOSIXTime
@@ -131,8 +131,8 @@ loggingMiddleware app req respond = do
     app req' respond
 
 
-tokenMiddleware :: Pool -> Middleware
-tokenMiddleware pool app req respond =
+tokenMiddleware :: JwtSecret -> Pool -> Middleware
+tokenMiddleware secret pool app req respond =
     if skipAuth (pathInfo req) then
         app req respond
     else case lookup "authorization" (requestHeaders req) of
@@ -141,7 +141,7 @@ tokenMiddleware pool app req respond =
             Nothing -> respond unauthorized
             Just tok -> do
                 let tokText = TE.decodeUtf8 tok
-                valid <- checkToken pool tokText
+                valid <- checkToken secret pool tokText
                 if valid then app req respond
                          else respond unauthorized
   where

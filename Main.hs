@@ -8,7 +8,10 @@ import qualified Data.Configurator.Types as CT
 import qualified Hasql.Connection.Setting as Setting
 import qualified Hasql.Connection.Setting.Connection as ConnSetting
 import Hasql.Pool as P
-import System.Environment (getArgs)
+import System.Environment (getArgs, lookupEnv)
+import System.Exit (die)
+import Data.Text.Encoding (encodeUtf8)
+import TokenService (JwtSecret(..))
 import qualified Data.ByteString.Lazy.Char8 as BL
 import ApiDocs (apiSpecJson)
 import qualified Hasql.Pool.Config as PoolConfig
@@ -45,12 +48,19 @@ runServer :: IO ()
 runServer = do
     loadedConf <- C.load [C.Required "application.conf"]
     dbConf <- makeDbConfig loadedConf
-    case dbConf of
-        Nothing -> putStrLn "Error loading configuration"
-        Just conf -> do
-            let connString = pack $ "host=" ++ dbHost conf ++ " port=" ++ show (dbPort conf)
-                                ++ " user=" ++ dbUser conf ++ " password=" ++ dbPassword conf
-                                ++ " dbname=" ++ dbName conf
+    -- JWT_SECRET env var wins over jwt.secret in application.conf; keep it out of git
+    secret <- maybe (C.lookup loadedConf "jwt.secret") (pure . Just) =<< lookupEnv "JWT_SECRET"
+    case (dbConf, secret) of
+        (Nothing, _) -> die "Error loading configuration: application.conf needs database { name user password host port }"
+        (_, Nothing) -> die "Missing JWT secret: set JWT_SECRET or jwt.secret in application.conf"
+        (Just conf, Just jwtSecret) -> do
+            -- libpq keyword/value string; values are quoted so an empty password parses
+            let kv k v = k ++ "='" ++ concatMap esc v ++ "'"
+                esc c = if c == '\\' || c == '\'' then ['\\', c] else [c]
+                connString = pack $ unwords
+                    [ kv "host" (dbHost conf), kv "port" (show (dbPort conf))
+                    , kv "user" (dbUser conf), kv "password" (dbPassword conf)
+                    , kv "dbname" (dbName conf) ]
                 
                 connSettings = Setting.connection (ConnSetting.string connString)
             pool <- P.acquire $ PoolConfig.settings
@@ -61,5 +71,5 @@ runServer = do
                 , PoolConfig.staticConnectionSettings [connSettings]
                 ]
             putStrLn "Starting Servant server on port 3001 "
-            run 3001 (app pool)
+            run 3001 (app (JwtSecret (encodeUtf8 $ pack jwtSecret)) pool)
 

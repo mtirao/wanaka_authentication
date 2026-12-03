@@ -69,7 +69,8 @@ If adding automated tests, the natural next steps are an `hspec` test-suite in `
 
 ## Known caveats
 
-- The JWT HMAC secret is hard-coded in `TokenService.hs`; tokens expire after 10 days (`864000` s).
+- JWTs are HS256; the secret comes from `JWT_SECRET` or `jwt.secret` in `application.conf` (shared with wanaka_profiles). Claims: `aud`, `sub`, `exp` (10 days, `864000` s) and `token_use`: `"user"` for `/accounts/login` (sub = user id), `"service"` for `/token` (sub = client id). wanaka_profiles rejects tokens without `token_use`. Login tokens of users in the `admin` group (`groups` table) also carry `roles: ["admin"]` (read at login, so group changes apply on the next login); wanaka_profiles lets admins access any profile.
+- Group management is admin-only: `POST /group` and `DELETE /group/{id}` take the `Authorization` header and call `AdminGuard.requireAdmin` (user token with `"admin"` in `roles`, else 403 `ADMIN_REQUIRED`). Since only admins can add members to `admin`, the first admin must be inserted directly in the `groups` table (`user_id`, `group_id = 'admin'`). `GET /group/{id}`, `/permission`, `/map` and `/authorize` still accept any valid token.
 - `loggingMiddleware` prints all request headers and bodies (including `Authorization`) to stdout.
 - `ErrorMessage.hs` is legacy and superseded by `ApiError.hs`.
 - Unauthenticated requests to unknown routes return 401 (auth runs before routing), not 404.

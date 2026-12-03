@@ -15,6 +15,7 @@ import qualified Data.Text.Encoding as T
 import Control.Monad.IO.Class
 
 import GHC.Int
+import qualified Data.ByteString as BS
 
 import Jose.Jws
 import Jose.Jwa
@@ -29,24 +30,30 @@ import Control.Monad.Trans.Class (MonadTrans(lift))
 
 
 
--- Token helpers
-convertToString :: Text -> Text -> Int64 -> [Char]
-convertToString aud sub t = BL.unpackChars (encode $ Payload aud sub t)
+-- | HMAC key used to sign and verify tokens. Loaded at startup from the
+-- JWT_SECRET env var or jwt.secret in application.conf (shared with wanaka_profiles).
+newtype JwtSecret = JwtSecret BS.ByteString
 
-buildToken :: Text -> Text -> Int64 -> Text
-buildToken aud sub t = case token of
+-- Token helpers
+convertToString :: Text -> [Text] -> Text -> Text -> Int64 -> [Char]
+convertToString use roles aud sub t = BL.unpackChars (encode $ Payload aud sub t (Just use) roles)
+
+-- | @buildToken secret tokenUse roles aud sub exp@; tokenUse is 'userTokenUse'
+-- or 'serviceTokenUse', roles go in the @roles@ claim (e.g. ['adminRole']).
+buildToken :: JwtSecret -> Text -> [Text] -> Text -> Text -> Int64 -> Text
+buildToken (JwtSecret key) use roles aud sub t = case token of
                         Left _ -> ""
                         Right (Jwt jwt) -> T.decodeUtf8 jwt
                     where
-                        payload = BI.packChars $ convertToString aud sub t
-                        token = hmacEncode HS256 "xqKaj2OIBO2gPHwa6miCVR8z00Wbwsn5Se8xyN0F6T0" payload
+                        payload = BI.packChars $ convertToString use roles aud sub t
+                        token = hmacEncode HS256 key payload
 
-decodeToken :: Text -> Maybe Payload
-decodeToken t = case token of
+decodeToken :: JwtSecret -> Text -> Maybe Payload
+decodeToken (JwtSecret key) t = case token of
                     Left _ -> Nothing
                     Right (_, jwt) -> convertToPayload jwt
                 where
-                    token = hmacDecode "xqKaj2OIBO2gPHwa6miCVR8z00Wbwsn5Se8xyN0F6T0" $ tokenFromHeader (TL.fromStrict t)
+                    token = hmacDecode key $ tokenFromHeader (TL.fromStrict t)
                     tokenFromHeader t = BL.toStrict $ TL.encodeUtf8 t
 
 
@@ -61,4 +68,4 @@ toInt64 :: NominalDiffTime -> Int64
 toInt64 = floor . nominalDiffTimeToSeconds
 
 tokenExperitionTime :: Payload -> Int64
-tokenExperitionTime (Payload a s e) = e
+tokenExperitionTime p = p.exp

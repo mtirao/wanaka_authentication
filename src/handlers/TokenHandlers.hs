@@ -12,8 +12,8 @@ import Control.Monad.IO.Class (liftIO)
 import qualified Data.Text.Encoding as TE
 import qualified Token as Tkn
 import qualified Realm
-import TokenService (buildToken, toInt64, tokenExperitionTime, decodeToken)
-import TokenModel (TokenResponse(..))
+import TokenService (JwtSecret, buildToken, toInt64, tokenExperitionTime, decodeToken)
+import TokenModel (TokenResponse(..), serviceTokenUse)
 import Hasql.Connection (Connection)
 import qualified Hasql.Pool as P
 import Hasql.Pool (Pool)
@@ -22,8 +22,8 @@ import Network.Wai.Middleware.HttpAuth (extractBasicAuth, extractBearerAuth)
 
 -- Handler for generating a token
 
-tokenCreateHandler :: Pool -> Maybe Text -> Maybe Text -> Maybe Text -> Handler TokenResponse
-tokenCreateHandler pool mClientId mClientSecret mGrant = case (mClientId, mClientSecret, mGrant) of
+tokenCreateHandler :: JwtSecret -> Pool -> Maybe Text -> Maybe Text -> Maybe Text -> Handler TokenResponse
+tokenCreateHandler secret pool mClientId mClientSecret mGrant = case (mClientId, mClientSecret, mGrant) of
     (Just cid, Just csecret, Just _gtype) -> do
         res <- liftIO $ Realm.findRealm csecret pool
         case res of
@@ -35,17 +35,17 @@ tokenCreateHandler pool mClientId mClientSecret mGrant = case (mClientId, mClien
                 if cid == clientid then do
                     cur <- liftIO getPOSIXTime
                     let expTime = toInt64 cur + 864000
-                    let token = buildToken grantType clientid expTime
+                    let token = buildToken secret serviceTokenUse [] grantType clientid expTime
                     _ <- liftIO $ Tkn.insertToken token grantType pool
                     return $ TokenResponse token "JWT" ""
                 else throwApiError err401 "INVALID_CLIENT_CREDENTIALS" "Client id or secret is invalid."
     _ -> throwApiError err400 "MISSING_HEADERS" "x-client-id, x-client-secret and x-grant-type headers are required."
 
-tokenValidateHandler :: Pool -> Maybe Text -> Maybe Text -> Handler TokenResponse
-tokenValidateHandler pool mAuth mClientId = case (mAuth, mClientId) of
+tokenValidateHandler :: JwtSecret -> Pool -> Maybe Text -> Maybe Text -> Handler TokenResponse
+tokenValidateHandler secret pool mAuth mClientId = case (mAuth, mClientId) of
     (Just auth, Just clientId) -> case extractBearerAuth (TE.encodeUtf8 auth) of
         Nothing -> throwApiError err401 "INVALID_AUTHORIZATION_HEADER" "The Authorization header must use Bearer auth."
-        Just tok -> case decodeToken (TE.decodeUtf8 tok) of
+        Just tok -> case decodeToken secret (TE.decodeUtf8 tok) of
             Nothing -> throwApiError err401 "INVALID_TOKEN" "The token could not be decoded."
             Just payload -> do
                 cur <- liftIO getPOSIXTime
